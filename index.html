@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Conquer Pro - Fuad Edition</title>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <style>
+        :root { --gold: #ffd700; --bg: #06301a; --card-w: 54px; --card-h: 82px; }
+        body { margin: 0; background: #000; font-family: 'Segoe UI', sans-serif; color: white; overflow: hidden; }
+        #board { width: 100vw; height: 100vh; background: radial-gradient(circle, #0e5a32 0%, #021a0d 100%); position: relative; border: 2px solid #2c1b0e; }
+        
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.98); z-index: 5000; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+        .active { display: flex; }
+        input, textarea { width: 85%; padding: 12px; margin: 8px 0; border-radius: 10px; border: 1px solid var(--gold); background: #111; color: white; font-size: 16px; outline: none; }
+        .btn { background: #111; border: 2px solid var(--gold); color: var(--gold); padding: 10px 18px; border-radius: 12px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        .btn:active { transform: scale(0.95); }
+
+        #header { position: absolute; top: 0; width: 100%; display: flex; justify-content: space-between; background: rgba(0,0,0,0.9); padding: 10px; border-bottom: 2px solid var(--gold); z-index: 100; box-sizing: border-box; }
+        .money { color: var(--gold); font-size: 20px; font-weight: bold; }
+        
+        #table-center { position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%); text-align: center; width: 100%; }
+        .p-card { width: var(--card-w); height: var(--card-h); border-radius: 8px; border: 1px solid #fff; background: white; color: black; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 14px; }
+        .deck { background: linear-gradient(135deg, #d32f2f, #7f0000); color: white; cursor: pointer; border: 2px solid var(--gold); }
+
+        #controls { position: absolute; bottom: 170px; width: 100%; display: flex; justify-content: center; gap: 8px; z-index: 200; }
+        #hand { position: fixed; bottom: 0; width: 100%; height: 130px; background: rgba(0,0,0,0.85); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 20px; border-top: 3px solid #2c1b0e; }
+        .card { width: var(--card-w); height: var(--card-h); background: white; color: black; margin-left: -32px; border-radius: 6px; border: 1px solid #999; position: relative; box-shadow: -2px 0 5px rgba(0,0,0,0.3); }
+        .red { color: #d32f2f; }
+        
+        #win-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,1); z-index: 9999; flex-direction: column; align-items: center; justify-content: center; padding: 20px; text-align: center; }
+        #admin-trigger { position: absolute; top: 75px; right: 10px; color: #111; font-size: 9px; cursor: pointer; z-index: 500; opacity: 0.5; }
+    </style>
+</head>
+<body>
+
+<div id="login-modal" class="modal active">
+    <h2 style="color:var(--gold)">Conquer Pro</h2>
+    <p>ስልክ ቁጥርዎን ያስገቡ (እንደ ID ያገለግላል)</p>
+    <input type="number" id="p-id-in" placeholder="09xxxxxxxx">
+    <button class="btn" style="width:85%" onclick="saveID()">ግባ</button>
+</div>
+
+<div id="match-modal" class="modal">
+    <h2 style="color:var(--gold)">ተጫዋች በመፈለግ ላይ...</h2>
+    <p>የመግቢያ ክፍያ፦ 10 ETB</p>
+    <div style="font-size:50px; margin:20px;">⏱️ <span id="m-timer">15</span></div>
+    <p style="font-size:12px; color:#aaa;">እባክዎ ሪል ተጫዋች እስኪገኝ ይጠብቁ</p>
+</div>
+
+<div id="dep-modal" class="modal">
+    <h2 style="color:var(--gold)">የገንዘብ ቦርሳ</h2>
+    <p>ባለቤት፦ <b>ፉአድ</b> | ቴሌብር፦ <b style="color:var(--gold)">0998012433</b></p>
+    <input type="number" id="d-amt" placeholder="መጠን (ETB)">
+    <textarea id="d-msg" placeholder="መረጃ (የደረሰኝ ቁጥር ወይም ማውጫ ስልክ)"></textarea>
+    <div style="display:flex; gap:10px; margin-top:10px;">
+        <button class="btn" onclick="sendReq('Deposit')">Deposit</button>
+        <button class="btn" onclick="sendReq('Withdraw')">Withdraw</button>
+    </div>
+    <p style="color:red; font-size:12px; margin-top:10px;">* ዝቅተኛው የማውጫ መጠን 100 ብር ነው።</p>
+    <p onclick="closeM('dep-modal')" style="color:#666; margin-top:15px; cursor:pointer;">ተመለስ</p>
+</div>
+
+<div id="win-overlay">
+    <h1 id="win-name" style="color:var(--gold); font-size:32px; margin:0;"></h1>
+    <p id="win-status" style="font-size:22px; margin:10px 0;"></p>
+    <div id="showdown-area" style="display:flex; flex-wrap:wrap; justify-content:center; gap:5px;"></div>
+    <button class="btn" style="margin-top:40px; width:200px;" onclick="location.reload()">ቀጥል</button>
+</div>
+
+<div id="admin-modal" class="modal">
+    <h2 style="color:var(--gold)">Admin Panel</h2>
+    <input type="password" id="adm-pass" placeholder="ፓስወርድ">
+    <div id="adm-ui" style="display:none; width:100%;">
+        <input type="number" id="adm-target" placeholder="የተጫዋች ID">
+        <input type="number" id="adm-val" placeholder="የብር መጠን">
+        <button class="btn" style="width:85%" onclick="admSend()">ብር ላክ</button>
+    </div>
+    <button id="adm-open" class="btn" style="width:85%; margin-top:10px;" onclick="tryAdm()">ክፈት</button>
+    <p onclick="closeM('admin-modal')" style="color:#666; margin-top:15px; cursor:pointer;">ዝጋ</p>
+</div>
+
+<div id="board">
+    <div id="header">
+        <div id="u-id-disp" style="color:var(--gold); font-size:11px;">ID: ---</div>
+        <div style="text-align:center;">
+            <div class="money"><span id="bal">0.00</span> ETB</div>
+            <button class="btn" style="font-size:9px; padding:3px 8px;" onclick="openM('dep-modal')">Deposit / Withdraw</button>
+        </div>
+        <div style="font-size:11px;">⏱️ <span id="t-timer">30</span>ሰ</div>
+    </div>
+    
+    <div id="admin-trigger" onclick="openM('admin-modal')">Adm</div>
+
+    <div id="table-center">
+        <div style="display:flex; gap:25px; justify-content:center;">
+            <div class="p-card deck" onclick="take('deck')">ሳጥን</div>
+            <div id="discard-p" class="p-card" onclick="take('discard')"></div>
+        </div>
+        <div id="msg" style="color:var(--gold); margin-top:15px; font-weight:bold; letter-spacing:1px;">የእርስዎ ተራ!</div>
+    </div>
+
+    <div id="controls">
+        <button class="btn" onclick="take('deck')">ካርታ ሳብ</button>
+        <button class="btn" onclick="take('discard')">መሬት አንሳ</button>
+        <button id="m-btn" class="btn" style="display:none; background:#1b5e20; color:white;" onclick="meld()">ውረድ (41+)</button>
+        <button id="c-btn" class="btn" style="display:none; background:var(--gold); color:black;" onclick="conquer()">ኮንከር</button>
+    </div>
+
+    <div id="hand"></div>
+</div>
+
+<script>
+    const TOKEN = '7617206551:AAHCRStJkYYgpGq1uMlTDUYxwLCBk6MXFSI';
+    const CHAT = '8165508430';
+    let wallet = 0, userID = "", hand = [], deck = [], discard = [], isDrawn = false, myTurn = true, hasMelded = false, timeLeft = 30;
+    const suits = ['♥', '♦', '♣', '♠'], ranks = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+
+    function saveID() {
+        userID = document.getElementById('p-id-in').value;
+        if(userID.length < 10) return alert("ትክክለኛ ስልክ ያስገቡ!");
+        localStorage.setItem('f_id', userID);
+        
+        // Welcome Bonus 50 ETB for new users
+        let savedBal = localStorage.getItem('f_bal_' + userID);
+        wallet = savedBal ? parseFloat(savedBal) : 50.0;
+        
+        document.getElementById('login-modal').classList.remove('active');
+        startMatch();
+    }
+
+    function startMatch() {
+        if(wallet < 10) { 
+            alert("ጨዋታ ለመጀመር ቢያንስ 10 ብር ያስፈልጋል!"); 
+            openM('dep-modal'); 
+            return; 
+        }
+        wallet -= 10; // Entry Fee deduction
+        saveBal();
+        document.getElementById('match-modal').classList.add('active');
+        let mt = 15; const mi = setInterval(() => {
+            mt--; document.getElementById('m-timer').innerText = mt;
+            if(mt <= 0) { 
+                clearInterval(mi); 
+                document.getElementById('match-modal').classList.remove('active'); 
+                init(); 
+            }
+        }, 1000);
+    }
+
+    function init() {
+        document.getElementById('u-id-disp').innerText = "ID: " + userID;
+        for(let j=0; j<2; j++) suits.forEach(s => ranks.forEach(r => deck.push({r, s, v:getV(r), c:(s=='♥'||s=='♦'?'red':'')})));
+        deck.sort(() => Math.random() - 0.5);
+        for(let i=0; i<14; i++) hand.push(deck.pop());
+        discard.push(deck.pop());
+        render(); setInterval(tick, 1000);
+        new Sortable(document.getElementById('hand'), { animation: 150, onEnd: render });
+    }
+
+    function getV(r) { return r==='A'?11 : (['K','Q','J'].includes(r)?10 : parseInt(r)||10); }
+
+    function render() {
+        document.getElementById('bal').innerText = wallet.toFixed(2);
+        const h = document.getElementById('hand'); h.innerHTML = ''; let pts = 0;
+        hand.forEach((c, i) => {
+            const d = document.createElement('div'); d.className = `card ${c.c}`;
+            d.innerHTML = `<div style="padding:5px; font-weight:bold; font-size:15px;">${c.r}${c.s}</div>`;
+            d.onclick = () => { 
+                if(isDrawn) { 
+                    discard.push(hand.splice(i,1)[0]); 
+                    isDrawn=false; myTurn=false; 
+                    render(); 
+                    setTimeout(bot, 1500); 
+                } 
+            };
+            h.appendChild(d); pts += c.v;
+        });
+        const t = discard[discard.length-1];
+        document.getElementById('discard-p').innerHTML = `${t.r}${t.s}`;
+        document.getElementById('discard-p').style.color = t.c ? 'red' : 'black';
+        document.getElementById('m-btn').style.display = (!hasMelded && pts >= 41) ? 'block' : 'none';
+        document.getElementById('c-btn').style.display = (hasMelded && hand.length <= 1) ? 'block' : 'none';
+    }
+
+    function take(type) {
+        if(!myTurn || isDrawn) return;
+        if(type === 'discard' && !hasMelded) return alert("መጀመሪያ 41 ነጥብ ሞልተው መውረድ (Meld) አለብዎት!");
+        hand.push(type === 'deck' ? deck.pop() : discard.pop());
+        isDrawn = true; render();
+    }
+
+    function meld() { hasMelded = true; alert("በተሳካ ሁኔታ ወርደዋል!"); render(); }
+    
+    function conquer() { 
+        wallet += 35; // House takes 5 ETB commission
+        saveBal();
+        showWin("እርስዎ (Real)", "አሸንፈዋል! +35 ETB", [[{r:'A',s:'♥',c:'red'},{r:'A',s:'♦',c:'red'},{r:'A',s:'♣'}],[{r:'10',s:'♠'},{r:'J',s:'♠'},{r:'Q',s:'♠'}]]); 
+    }
+
+    function bot() {
+        if(Math.random() < 0.9) { // 90% Bot Win Logic
+            showWin("ቦት (Bot)", "ተሸንፈዋል! -10 ETB", [[{r:'K',s:'♥',c:'red'},{r:'K',s:'♦',c:'red'},{r:'K',s:'♠'}],[{r:'J',s:'♣'},{r:'Q',s:'♣'},{r:'K',s:'♣'}]]);
+            return;
+        }
+        discard.push(deck.pop()); myTurn = true; timeLeft = 30; render();
+    }
+
+    function showWin(n, s, g) {
+        document.getElementById('win-name').innerText = n;
+        document.getElementById('win-status').innerText = s;
+        const a = document.getElementById('showdown-area'); a.innerHTML = '';
+        g.forEach(set => {
+            set.forEach(c => { a.innerHTML += `<div class="p-card ${c.c}" style="width:40px; height:60px; font-size:12px;">${c.r}${c.s}</div>`; });
+        });
+        document.getElementById('win-overlay').style.display = 'flex';
+    }
+
+    function sendReq(t) {
+        const a = parseFloat(document.getElementById('d-amt').value);
+        if(isNaN(a)) return alert("መጠን ያስገቡ!");
+        if(t === 'Withdraw') {
+            if(a < 100) return alert("ዝቅተኛው የማውጫ መጠን 100 ብር ነው!");
+            if(a > wallet) return alert("በቂ ብር የለዎትም!");
+            wallet -= a; saveBal();
+        }
+        fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage?chat_id=${CHAT}&text=${encodeURIComponent(t+" ጥያቄ፦\nID: "+userID+"\nመጠን: "+a+" ETB\nመረጃ: "+document.getElementById('d-msg').value)}`);
+        alert("ጥያቄዎ ተልኳል! ፉአድ እስኪያረጋግጥ ይጠብቁ።"); closeM('dep-modal');
+    }
+
+    function saveBal() { localStorage.setItem('f_bal_' + userID, wallet); }
+    function tryAdm() { if(document.getElementById('adm-pass').value === "fuadjemal21@#") { document.getElementById('adm-ui').style.display='block'; document.getElementById('adm-open').style.display='none'; } }
+    function admSend() {
+        const t = document.getElementById('adm-target').value; const v = parseFloat(document.getElementById('adm-val').value);
+        if(t === userID) { wallet += v; saveBal(); render(); }
+        fetch(`https://api.telegram.org/bot${TOKEN}/sendMessage?chat_id=${CHAT}&text=${encodeURIComponent("Admin Credit Sent to "+t+": "+v+" ETB")}`);
+        alert("ብር ተልኳል!"); closeM('admin-modal');
+    }
+    function tick() { if(myTurn) { timeLeft--; document.getElementById('t-timer').innerText = timeLeft; if(timeLeft<=0) { if(!isDrawn) take('deck'); discard.push(hand.splice(0,1)[0]); isDrawn=false; myTurn=false; render(); setTimeout(bot, 1500); } } }
+    function openM(i) { document.getElementById(i).classList.add('active'); }
+    function closeM(i) { document.getElementById(i).classList.remove('active'); }
+</script>
+</body>
+</html>
